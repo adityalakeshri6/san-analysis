@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProfitLens | Executive Profit & Ad Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Top Bar -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Live Client Intelligence</span>
+        <h1 class="text-2xl font-bold tracking-tight mt-0.5">ProfitLens Executive Dashboard</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <select id="categoryFilter" onchange="loadDashboard()"
+          class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500">
+          <option value="All">All Categories</option>
+        </select>
+        <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+          Upload Orders CSV
+          <input type="file" id="ordersInput" accept=".csv" class="hidden" onchange="uploadCSV()" />
+        </label>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-6">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Total Revenue</p>
+        <p id="kpiRevenue" class="text-2xl font-bold mt-1">₹0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Net Profit</p>
+        <p id="kpiProfit" class="text-2xl font-bold text-emerald-400 mt-1">₹0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Profit Margin</p>
+        <p id="kpiMargin" class="text-2xl font-bold mt-1">0%</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Ad Spend / ROAS</p>
+        <p id="kpiRoas" class="text-2xl font-bold text-sky-400 mt-1">0x</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 col-span-2 md:col-span-1">
+        <p class="text-xs text-slate-400">Repeat Orders</p>
+        <p id="kpiRepeat" class="text-2xl font-bold mt-1">0%</p>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+      <div class="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-slate-300 mb-3">Daily Revenue vs. Net Profit (₹)</h2>
+        <canvas id="trendChart" height="120"></canvas>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-slate-300 mb-3">Ad Spend by Channel (₹)</h2>
+        <canvas id="channelChart" height="240"></canvas>
+      </div>
+    </div>
+
+    <!-- SKU Profit Leak Table -->
+    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 mt-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-slate-300">SKU Profitability & Profit Leak Detector</h2>
+        <span class="text-xs text-rose-400 bg-rose-950/60 border border-rose-800/60 px-2.5 py-1 rounded-full">
+          Red = Margin &lt; 15%
+        </span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-3">Product</th>
+              <th class="py-3 px-3">Category</th>
+              <th class="py-3 px-3 text-right">Units</th>
+              <th class="py-3 px-3 text-right">Revenue</th>
+              <th class="py-3 px-3 text-right">Net Profit</th>
+              <th class="py-3 px-3 text-right">Margin %</th>
+            </tr>
+          </thead>
+          <tbody id="productTable" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let trendChartInstance = null;
+    let channelChartInstance = null;
+
+    const formatINR = (num) => "₹" + Math.round(num).toLocaleString("en-IN");
+
+    async function loadDashboard() {
+      const select = document.getElementById("categoryFilter");
+      const currentCat = select.value || "All";
+      const res = await fetch(`/api/dashboard?category=${encodeURIComponent(currentCat)}`);
+      const data = await res.json();
+
+      // Populate category dropdown once
+      if (select.options.length === 1 && data.categories.length > 1) {
+        data.categories.forEach((cat) => {
+          if (cat !== "All") {
+            const opt = document.createElement("option");
+            opt.value = cat;
+            opt.textContent = cat;
+            select.appendChild(opt);
+          }
+        });
+      }
+
+      // KPIs
+      document.getElementById("kpiRevenue").textContent = formatINR(data.kpis.revenue);
+      document.getElementById("kpiProfit").textContent = formatINR(data.kpis.net_profit);
+      document.getElementById("kpiMargin").textContent = data.kpis.margin_pct + "%";
+      document.getElementById("kpiRoas").textContent = `${data.kpis.roas}x (${formatINR(data.kpis.ad_spend)})`;
+      document.getElementById("kpiRepeat").textContent = data.kpis.repeat_pct + "%";
+
+      // Trend Chart
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(document.getElementById("trendChart"), {
+        type: "line",
+        data: {
+          labels: data.daily.map((d) => d.Date),
+          datasets: [
+            {
+              label: "Revenue",
+              data: data.daily.map((d) => d.Revenue),
+              borderColor: "#38bdf8",
+              backgroundColor: "rgba(56,189,248,0.1)",
+              tension: 0.3,
+              fill: true,
+            },
+            {
+              label: "Net Profit",
+              data: data.daily.map((d) => d.Net_Profit),
+              borderColor: "#10b981",
+              backgroundColor: "rgba(16,185,129,0.15)",
+              tension: 0.3,
+              fill: true,
+            },
+          ],
+        },
+        options: {
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+          },
+        },
+      });
+
+      // Channel Chart
+      if (channelChartInstance) channelChartInstance.destroy();
+      channelChartInstance = new Chart(document.getElementById("channelChart"), {
+        type: "bar",
+        data: {
+          labels: data.channels.map((c) => c.Platform),
+          datasets: [
+            {
+              label: "Ad Spend (₹)",
+              data: data.channels.map((c) => c.Spend),
+              backgroundColor: ["#6366f1", "#0ea5e9", "#f59e0b"],
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+          },
+        },
+      });
+
+      // Product Table
+      const tbody = document.getElementById("productTable");
+      tbody.innerHTML = data.products
+        .map((p) => {
+          const isLeak = p.Margin_Pct < 15;
+          const rowClass = isLeak ? "bg-rose-950/35 text-rose-200" : "hover:bg-slate-800/40";
+          return `
+            <tr class="${rowClass}">
+              <td class="py-3 px-3 font-medium">${p.Product_Name} ${isLeak ? "⚠️" : ""}</td>
+              <td class="py-3 px-3 text-slate-400">${p.Category}</td>
+              <td class="py-3 px-3 text-right">${p.Units}</td>
+              <td class="py-3 px-3 text-right">${formatINR(p.Revenue)}</td>
+              <td class="py-3 px-3 text-right font-semibold">${formatINR(p.Net_Profit)}</td>
+              <td class="py-3 px-3 text-right font-bold">${p.Margin_Pct}%</td>
+            </tr>`;
+        })
+        .join("");
+    }
+
+    async function uploadCSV() {
+      const fileInput = document.getElementById("ordersInput");
+      if (!fileInput.files.length) return;
+      const formData = new FormData();
+      formData.append("orders_file", fileInput.files[0]);
+      await fetch("/api/upload", { method: "POST", body: formData });
+      loadDashboard();
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
