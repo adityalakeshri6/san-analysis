@@ -1,212 +1,212 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ProfitLens | Executive Profit & Ad Analytics</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>San Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f3f5fa;--card:#fff;--ink:#17203a;--mute:#616b85;--line:#dde2ee;--blue:#3454d1;--green:#0f8a6a;--red:#c2364f}
+[data-theme=dark]{color-scheme:dark;--bg:#111729;--card:#1a2238;--ink:#e9edf8;--mute:#9ca6c2;--line:#2c3653;--blue:#7f9bff;--green:#3fc79f;--red:#ff7d93}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif}
+main{max-width:1150px;margin:auto;padding:24px 16px}
+h1{margin:0;font-size:26px}h2{margin:0 0 12px;font-size:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar h1{margin-right:auto}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}.primary{background:var(--blue);border-color:var(--blue);color:var(--bg);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:18px}
+.kpis span{color:var(--mute);font-size:13px}.kpis b{display:block;font-size:24px;font-weight:800}
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.chart{position:relative;height:280px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{cursor:pointer;color:var(--mute);font-size:13px}
+.low{color:var(--red);font-weight:600}#status{color:var(--mute)}#status.error{color:var(--red)}
+@media(max-width:800px){.charts{grid-template-columns:1fr}}
+</style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-7xl mx-auto px-4 py-6">
-    <!-- Top Bar -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-5">
-      <div>
-        <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Live Client Intelligence</span>
-        <h1 class="text-2xl font-bold tracking-tight mt-0.5">ProfitLens Executive Dashboard</h1>
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <select id="categoryFilter" onchange="loadDashboard()"
-          class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500">
-          <option value="All">All Categories</option>
-        </select>
-        <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-          Upload Orders CSV
-          <input type="file" id="ordersInput" accept=".csv" class="hidden" onchange="uploadCSV()" />
-        </label>
-      </div>
-    </div>
-
-    <!-- KPI Cards -->
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-6">
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
-        <p class="text-xs text-slate-400">Total Revenue</p>
-        <p id="kpiRevenue" class="text-2xl font-bold mt-1">₹0</p>
-      </div>
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
-        <p class="text-xs text-slate-400">Net Profit</p>
-        <p id="kpiProfit" class="text-2xl font-bold text-emerald-400 mt-1">₹0</p>
-      </div>
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
-        <p class="text-xs text-slate-400">Profit Margin</p>
-        <p id="kpiMargin" class="text-2xl font-bold mt-1">0%</p>
-      </div>
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
-        <p class="text-xs text-slate-400">Ad Spend / ROAS</p>
-        <p id="kpiRoas" class="text-2xl font-bold text-sky-400 mt-1">0x</p>
-      </div>
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 col-span-2 md:col-span-1">
-        <p class="text-xs text-slate-400">Repeat Orders</p>
-        <p id="kpiRepeat" class="text-2xl font-bold mt-1">0%</p>
-      </div>
-    </div>
-
-    <!-- Charts Row -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-      <div class="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold text-slate-300 mb-3">Daily Revenue vs. Net Profit (₹)</h2>
-        <canvas id="trendChart" height="120"></canvas>
-      </div>
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold text-slate-300 mb-3">Ad Spend by Channel (₹)</h2>
-        <canvas id="channelChart" height="240"></canvas>
-      </div>
-    </div>
-
-    <!-- SKU Profit Leak Table -->
-    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 mt-6">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold text-slate-300">SKU Profitability & Profit Leak Detector</h2>
-        <span class="text-xs text-rose-400 bg-rose-950/60 border border-rose-800/60 px-2.5 py-1 rounded-full">
-          Red = Margin &lt; 15%
-        </span>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
-            <tr>
-              <th class="py-3 px-3">Product</th>
-              <th class="py-3 px-3">Category</th>
-              <th class="py-3 px-3 text-right">Units</th>
-              <th class="py-3 px-3 text-right">Revenue</th>
-              <th class="py-3 px-3 text-right">Net Profit</th>
-              <th class="py-3 px-3 text-right">Margin %</th>
-            </tr>
-          </thead>
-          <tbody id="productTable" class="divide-y divide-slate-800/70"></tbody>
-        </table>
-      </div>
-    </div>
+<body>
+<main>
+  <div class="bar">
+    <h1>San Analysis</h1>
+    <button id="theme">Change theme</button>
+    <button id="export">Export products</button>
   </div>
 
-  <script>
-    let trendChartInstance = null;
-    let channelChartInstance = null;
+  <form class="card bar" id="uploadForm">
+    <label>Orders CSV <input type="file" name="orders_file" accept=".csv" required></label>
+    <label>Ads CSV (optional) <input type="file" name="ads_file" accept=".csv"></label>
+    <button class="primary">Analyse files</button>
+    <button type="button" id="reset">Show demo data</button>
+    <span id="status" role="status"></span>
+  </form>
 
-    const formatINR = (num) => "₹" + Math.round(num).toLocaleString("en-IN");
+  <div class="bar">
+    <select id="category" aria-label="Category"></select>
+    <label>From <input type="date" id="start"></label>
+    <label>To <input type="date" id="end"></label>
+  </div>
 
-    async function loadDashboard() {
-      const select = document.getElementById("categoryFilter");
-      const currentCat = select.value || "All";
-      const res = await fetch(`/api/dashboard?category=${encodeURIComponent(currentCat)}`);
-      const data = await res.json();
+  <section class="card kpis" id="kpis"></section>
+  <section class="card"><h2>What needs attention</h2><div id="insights"></div></section>
+  <div class="charts">
+    <section class="card"><h2>Daily revenue and gross profit</h2><div class="chart"><canvas id="trend"></canvas></div></section>
+    <section class="card"><h2>Ad spend by channel</h2><div class="chart"><canvas id="channels"></canvas></div></section>
+  </div>
+  <section class="card">
+    <div class="bar"><h2 style="margin:0 auto 0 0">Products</h2><input id="search" type="search" placeholder="Search products"></div>
+    <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+</main>
 
-      // Populate category dropdown once
-      if (select.options.length === 1 && data.categories.length > 1) {
-        data.categories.forEach((cat) => {
-          if (cat !== "All") {
-            const opt = document.createElement("option");
-            opt.value = cat;
-            opt.textContent = cat;
-            select.appendChild(opt);
-          }
-        });
-      }
+<script>
+const $ = id => document.getElementById(id);
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const or = (v, format) => v === null ? "Not available" : format(v);
+const cols = [["Product_Name","Product"],["Category","Category"],["Units","Units"],["Revenue","Revenue"],["Profit","Gross profit"],["Margin","Margin %"]];
+let data, charts = [], sort = {key: "Profit", dir: -1};
 
-      // KPIs
-      document.getElementById("kpiRevenue").textContent = formatINR(data.kpis.revenue);
-      document.getElementById("kpiProfit").textContent = formatINR(data.kpis.net_profit);
-      document.getElementById("kpiMargin").textContent = data.kpis.margin_pct + "%";
-      document.getElementById("kpiRoas").textContent = `${data.kpis.roas}x (${formatINR(data.kpis.ad_spend)})`;
-      document.getElementById("kpiRepeat").textContent = data.kpis.repeat_pct + "%";
+let sid;
+try { sid = localStorage.getItem("sid"); } catch {}
+if (!sid) {
+  sid = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
+  try { localStorage.setItem("sid", sid); } catch {}
+}
 
-      // Trend Chart
-      if (trendChartInstance) trendChartInstance.destroy();
-      trendChartInstance = new Chart(document.getElementById("trendChart"), {
-        type: "line",
-        data: {
-          labels: data.daily.map((d) => d.Date),
-          datasets: [
-            {
-              label: "Revenue",
-              data: data.daily.map((d) => d.Revenue),
-              borderColor: "#38bdf8",
-              backgroundColor: "rgba(56,189,248,0.1)",
-              tension: 0.3,
-              fill: true,
-            },
-            {
-              label: "Net Profit",
-              data: data.daily.map((d) => d.Net_Profit),
-              borderColor: "#10b981",
-              backgroundColor: "rgba(16,185,129,0.15)",
-              tension: 0.3,
-              fill: true,
-            },
-          ],
-        },
-        options: {
-          plugins: { legend: { labels: { color: "#cbd5e1" } } },
-          scales: {
-            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
-            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
-          },
-        },
-      });
+async function api(url, options = {}) {
+  const res = await fetch(url, {...options, headers: {"X-Session-ID": sid}});
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || "Server error. Try again.");
+  return body;
+}
 
-      // Channel Chart
-      if (channelChartInstance) channelChartInstance.destroy();
-      channelChartInstance = new Chart(document.getElementById("channelChart"), {
-        type: "bar",
-        data: {
-          labels: data.channels.map((c) => c.Platform),
-          datasets: [
-            {
-              label: "Ad Spend (₹)",
-              data: data.channels.map((c) => c.Spend),
-              backgroundColor: ["#6366f1", "#0ea5e9", "#f59e0b"],
-              borderRadius: 6,
-            },
-          ],
-        },
-        options: {
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
-            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
-          },
-        },
-      });
+function say(text, isError = false) {
+  $("status").textContent = text;
+  $("status").className = isError ? "error" : "";
+}
 
-      // Product Table
-      const tbody = document.getElementById("productTable");
-      tbody.innerHTML = data.products
-        .map((p) => {
-          const isLeak = p.Margin_Pct < 15;
-          const rowClass = isLeak ? "bg-rose-950/35 text-rose-200" : "hover:bg-slate-800/40";
-          return `
-            <tr class="${rowClass}">
-              <td class="py-3 px-3 font-medium">${p.Product_Name} ${isLeak ? "⚠️" : ""}</td>
-              <td class="py-3 px-3 text-slate-400">${p.Category}</td>
-              <td class="py-3 px-3 text-right">${p.Units}</td>
-              <td class="py-3 px-3 text-right">${formatINR(p.Revenue)}</td>
-              <td class="py-3 px-3 text-right font-semibold">${formatINR(p.Net_Profit)}</td>
-              <td class="py-3 px-3 text-right font-bold">${p.Margin_Pct}%</td>
-            </tr>`;
-        })
-        .join("");
-    }
+async function load() {
+  try {
+    const query = new URLSearchParams({category: $("category").value || "All", start: $("start").value, end: $("end").value});
+    data = await api("/api/dashboard?" + query);
+    render();
+  } catch (e) { say(e.message, true); }
+}
 
-    async function uploadCSV() {
-      const fileInput = document.getElementById("ordersInput");
-      if (!fileInput.files.length) return;
-      const formData = new FormData();
-      formData.append("orders_file", fileInput.files[0]);
-      await fetch("/api/upload", { method: "POST", body: formData });
-      loadDashboard();
-    }
+function render() {
+  const k = data.kpis, selected = $("category").value || "All";
+  $("category").innerHTML = ["All", ...data.categories].map(c => `<option value="${esc(c)}">${c === "All" ? "All categories" : esc(c)}</option>`).join("");
+  $("category").value = selected;
+  if (data.demo) say("You are viewing demo data.");
 
-    loadDashboard();
-  </script>
+  $("kpis").innerHTML = [
+    ["Revenue", inr(k.revenue)], ["Gross profit", inr(k.profit)], ["Gross margin", k.margin + "%"],
+    ["Profit after ads", or(k.after_ads, inr)], ["Ad spend", or(k.spend, inr)],
+    ["Revenue per ad rupee", or(k.roas, v => v + "x")], ["Repeat orders", or(k.repeat, v => v + "%")]
+  ].map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join("");
+
+  const sorted = [...data.products].sort((a, b) => b.Profit - a.Profit);
+  const low = sorted.filter(p => p.Margin < 15);
+  const notes = [];
+  if (sorted.length) notes.push(`Top earner: ${esc(sorted[0].Product_Name)} with ${inr(sorted[0].Profit)} gross profit.`);
+  else notes.push("No orders match these filters.");
+  if (low.length) notes.push(`<span class="low">Margin below 15%: ${low.map(p => esc(p.Product_Name)).join(", ")}. Check pricing and discounts.</span>`);
+  if (k.after_ads !== null && k.after_ads < 0) notes.push(`<span class="low">Ad spend is higher than gross profit.</span>`);
+  $("insights").innerHTML = notes.map(n => `<div>${n}</div>`).join("");
+
+  drawCharts();
+  drawTable();
+}
+
+function drawCharts() {
+  if (!window.Chart) return;
+  charts.forEach(c => c.destroy());
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  Chart.defaults.color = css("--mute");
+  Chart.defaults.borderColor = css("--line");
+  const line = (label, key, color) => ({label, data: data.daily.map(d => d[key]), borderColor: color, backgroundColor: color, tension: .3});
+  charts = [
+    new Chart($("trend"), {type: "line", options: {maintainAspectRatio: false}, data: {
+      labels: data.daily.map(d => d.Date),
+      datasets: [line("Revenue", "Revenue", css("--blue")), line("Gross profit", "Profit", css("--green"))]}}),
+    new Chart($("channels"), {type: "bar", options: {maintainAspectRatio: false, plugins: {legend: {display: false}}}, data: {
+      labels: data.channels.map(c => c.Platform),
+      datasets: [{label: "Spend", data: data.channels.map(c => c.Spend), backgroundColor: css("--blue")}]}})
+  ];
+}
+
+function visible() {
+  const term = $("search").value.toLowerCase();
+  return data.products.filter(p => p.Product_Name.toLowerCase().includes(term))
+    .sort((a, b) => (a[sort.key] > b[sort.key] ? 1 : -1) * sort.dir);
+}
+
+function drawTable() {
+  $("head").innerHTML = cols.map(([key, label]) => `<th data-key="${key}">${label}${sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
+  $("rows").innerHTML = visible().map(p => `<tr><td>${esc(p.Product_Name)}</td><td>${esc(p.Category)}</td><td>${p.Units}</td><td>${inr(p.Revenue)}</td><td>${inr(p.Profit)}</td><td class="${p.Margin < 15 ? "low" : ""}">${p.Margin}%</td></tr>`).join("");
+}
+
+$("head").onclick = e => {
+  const key = e.target.dataset.key;
+  if (!key) return;
+  sort = {key, dir: sort.key === key ? -sort.dir : -1};
+  drawTable();
+};
+$("search").oninput = drawTable;
+["category","start","end"].forEach(id => $(id).onchange = load);
+
+const clearFilters = () => { $("category").value = "All"; $("start").value = $("end").value = ""; };
+
+$("uploadForm").onsubmit = async e => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  if (!form.get("ads_file").name) form.delete("ads_file");
+  say("Analysing…");
+  try {
+    const result = await api("/api/upload", {method: "POST", body: form});
+    clearFilters();
+    await load();
+    say(`Loaded ${result.rows} orders.`);
+  } catch (err) { say(err.message, true); }
+};
+
+$("reset").onclick = async () => {
+  try {
+    await api("/api/upload", {method: "DELETE"});
+    $("uploadForm").reset();
+    clearFilters();
+    load();
+  } catch (e) { say(e.message, true); }
+};
+
+$("export").onclick = () => {
+  if (!data) return;
+  const cell = v => {
+    let s = String(v);
+    if (typeof v === "string" && /^[=+\-@]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const csv = [cols.map(c => c[1]), ...visible().map(p => cols.map(c => p[c[0]]))].map(r => r.map(cell).join(",")).join("\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
+  link.download = "products.csv";
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  if (data) drawCharts();
+}
+setTheme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+$("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+load();
+</script>
 </body>
 </html>
