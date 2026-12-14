@@ -2,18 +2,21 @@ import datetime
 import io
 import json
 import os
+import re
+import threading
 import urllib.request
+from collections import OrderedDict
+
 import pandas as pd
-from fastapi import FastAPI, File, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
-app = FastAPI(title="San Analysis | B2B Profit & Ad Intelligence")
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app = FastAPI(title="San Analysis")
 
-# Optional: Set these in Render -> Environment Variables (or paste directly) for instant Telegram pings
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+MAX_BYTES = 5 * 1024 * 1024
+MAX_SESSIONS = 100
 
 DEFAULT_ORDERS_CSV = """Date,Order_ID,Product_Name,Category,Units,Revenue,COGS,Discount,Customer_Type
 2026-12-01,ORD-1001,Vitamin C Serum,Skincare,2,1598,480,150,New
@@ -49,156 +52,161 @@ DEFAULT_ADS_CSV = """Date,Platform,Campaign_Name,Spend,Clicks,Conversions
 2026-12-09,Google,Search_Sunscreen_Exact,600,71,2
 2026-12-10,Meta,Winter_Glow_Reels,900,158,2"""
 
-DEFAULT_ORDERS_DF = pd.read_csv(io.StringIO(DEFAULT_ORDERS_CSV))
-DEFAULT_ADS_DF = pd.read_csv(io.StringIO(DEFAULT_ADS_CSV))
+ORDER_TEXT = ["Date", "Product_Name"]
+ORDER_NUMS = ["Units", "Revenue", "COGS", "Discount"]
+AD_TEXT = ["Platform"]
+AD_NUMS = ["Spend", "Conversions"]
 
-# Stores per-ref uploaded sessions in memory so one brand's upload doesn't overwrite the public demo
-sessions: dict[str, dict[str, pd.DataFrame]] = {}
+
+def clean(df: pd.DataFrame, text: list, nums: list) -> pd.DataFrame:
+    df.columns = df.columns.str.strip()
+    missing = set(text + nums) - set(df.columns)
+    if missing:
+        raise ValueError(f"Missing columns: {', '.join(sorted(missing))}")
+    if df.empty:
+        raise ValueError("The file has no rows.")
+    for col in nums:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+        if df[col].isna().any():
+            raise ValueError(f"Column {col} has blank or non-numeric values.")
+    if "Date" in df.columns:
+        dates = pd.to_datetime(df["Date"], format="%Y-%m-%d", errors="coerce")
+        if dates.isna().any():
+            raise ValueError("Dates must look like 2026-12-01.")
+        df["Date"] = dates.dt.strftime("%Y-%m-%d")
+    if "Category" in text + list(df.columns):
+        df["Category"] = df["Category"].fillna("General").astype(str)
+    elif "Product_Name" in df.columns:
+        df["Category"] = "General"
+    for col in text:
+        df[col] = df[col].fillna("Unknown").astype(str)
+    return df
 
 
-def log_event(event_type: str, ref: str = "direct", details: str = ""):
-    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    msg = f"[{timestamp}] {event_type} | brand={ref} | {details}"
-    print(msg, flush=True)
+DEMO = (
+    clean(pd.read_csv(io.StringIO(DEFAULT_ORDERS_CSV)), ORDER_TEXT, ORDER_NUMS),
+    clean(pd.read_csv(io.StringIO(DEFAULT_ADS_CSV)), AD_TEXT, AD_NUMS),
+)
 
-    if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
+# One private dataset per browser. Held in memory, so it resets on restart.
+sessions: OrderedDict = OrderedDict()
+
+
+def check_session(session_id: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9-]{16,64}", session_id):
+        raise HTTPException(400, "Invalid session. Reload the page.")
+    return session_id
+
+
+def notify(message: str):
+    print(message, flush=True)
+    if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
+        return
+
+    def send():
         try:
             url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-            payload = json.dumps({"chat_id": TELEGRAM_CHAT_ID, "text": msg}).encode("utf-8")
-            req = urllib.request.Request(
-                url, data=payload, headers={"Content-Type": "application/json"}
-            )
+            body = json.dumps({"chat_id": TELEGRAM_CHAT_ID, "text": message}).encode()
+            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
             urllib.request.urlopen(req, timeout=3)
         except Exception:
             pass
 
+    threading.Thread(target=send, daemon=True).start()
 
-def compute_metrics(orders_df: pd.DataFrame, ads_df: pd.DataFrame, category: str = "All"):
-    df = orders_df.copy()
-    if category != "All" and "Category" in df.columns:
-        df = df[df["Category"] == category]
 
-    df["Net_Profit"] = df["Revenue"] - df["COGS"] - df["Discount"]
-
-    total_rev = float(df["Revenue"].sum())
-    total_profit = float(df["Net_Profit"].sum())
-    margin_pct = round((total_profit / total_rev * 100), 1) if total_rev > 0 else 0.0
-    total_spend = float(ads_df["Spend"].sum())
-    roas = round((total_rev / total_spend), 2) if total_spend > 0 else 0.0
-    repeat_pct = (
-        round((len(df[df["Customer_Type"] == "Repeat"]) / len(df) * 100), 1)
-        if len(df) > 0 and "Customer_Type" in df.columns
-        else 0.0
-    )
-
-    daily = (
-        df.groupby("Date", as_index=False)[["Revenue", "Net_Profit"]]
-        .sum()
-        .sort_values("Date")
-    )
-
-    channels = (
-        ads_df.groupby("Platform", as_index=False)[["Spend", "Conversions"]]
-        .sum()
-        .sort_values("Spend", ascending=False)
-    )
-
-    group_cols = ["Product_Name", "Category"] if "Category" in df.columns else ["Product_Name"]
-    products = (
-        df.groupby(group_cols, as_index=False)[["Units", "Revenue", "Net_Profit"]]
-        .sum()
-        .sort_values("Net_Profit", ascending=False)
-    )
-    if "Category" not in products.columns:
-        products["Category"] = "General"
-
-    products["Margin_Pct"] = (
-        (products["Net_Profit"] / products["Revenue"] * 100).fillna(0).round(1)
-    )
-
-    categories = ["All"]
-    if "Category" in orders_df.columns:
-        categories += sorted(orders_df["Category"].dropna().unique().tolist())
-
-    return {
-        "kpis": {
-            "revenue": total_rev,
-            "net_profit": total_profit,
-            "margin_pct": margin_pct,
-            "ad_spend": total_spend,
-            "roas": roas,
-            "repeat_pct": repeat_pct,
-        },
-        "categories": categories,
-        "daily": daily.to_dict(orient="records"),
-        "channels": channels.to_dict(orient="records"),
-        "products": products.to_dict(orient="records"),
-    }
+def percent(part: float, whole: float) -> float:
+    return round(part / whole * 100, 1) if whole else 0.0
 
 
 @app.get("/")
-def serve_home(request: Request):
-    ref = request.query_params.get("ref", "direct")
-    user_agent = request.headers.get("user-agent", "unknown")[:60]
-    log_event("PAGE_OPEN", ref=ref, details=f"ua={user_agent}")
+def home(ref: str = "direct"):
+    notify(f"PAGE_OPEN brand={ref[:40]} at {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC")
     return FileResponse("static/index.html")
 
 
 @app.get("/api/dashboard")
-def get_dashboard(request: Request, category: str = "All"):
-    ref = request.query_params.get("ref", "direct")
-    if category != "All":
-        log_event("FILTER_USED", ref=ref, details=f"category={category}")
+def dashboard(category: str = "All", start: str = "", end: str = "",
+              x_session_id: str = Header(...)):
+    sid = check_session(x_session_id)
+    orders, ads = sessions.get(sid, DEMO)
+    categories = sorted(orders["Category"].unique().tolist())
 
-    active_data = sessions.get(
-        ref, {"orders": DEFAULT_ORDERS_DF, "ads": DEFAULT_ADS_DF}
-    )
-    return compute_metrics(active_data["orders"], active_data["ads"], category)
+    def in_range(df):
+        if df is None or "Date" not in df.columns:
+            return df
+        if start:
+            df = df[df["Date"] >= start]
+        if end:
+            df = df[df["Date"] <= end]
+        return df
+
+    orders, ads = in_range(orders).copy(), in_range(ads)
+    if category != "All":
+        orders = orders[orders["Category"] == category]
+    orders["Profit"] = orders["Revenue"] - orders["COGS"] - orders["Discount"]
+
+    revenue = float(orders["Revenue"].sum())
+    profit = float(orders["Profit"].sum())
+    # Ad data has no category column, so ad metrics only make sense for "All".
+    has_ads = ads is not None and category == "All"
+    spend = float(ads["Spend"].sum()) if has_ads else None
+
+    repeat = None
+    if "Customer_Type" in orders.columns:
+        repeat = percent((orders["Customer_Type"] == "Repeat").sum(), len(orders))
+
+    daily = orders.groupby("Date", as_index=False)[["Revenue", "Profit"]].sum()
+    products = (orders.groupby(["Product_Name", "Category"], as_index=False)
+                [["Units", "Revenue", "Profit"]].sum())
+    products["Margin"] = [percent(p, r) for p, r in zip(products["Profit"], products["Revenue"])]
+    channels = (ads.groupby("Platform", as_index=False)[AD_NUMS].sum().to_dict("records")
+                if has_ads else [])
+
+    return {
+        "demo": sid not in sessions,
+        "categories": categories,
+        "kpis": {
+            "revenue": revenue,
+            "profit": profit,
+            "margin": percent(profit, revenue),
+            "spend": spend,
+            "after_ads": None if spend is None else profit - spend,
+            "roas": round(revenue / spend, 2) if spend else None,
+            "repeat": repeat,
+        },
+        "daily": daily.to_dict("records"),
+        "products": products.to_dict("records"),
+        "channels": channels,
+    }
+
+
+def read_csv(upload: UploadFile, text: list, nums: list) -> pd.DataFrame:
+    raw = upload.file.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("File is larger than 5 MB.")
+    return clean(pd.read_csv(io.BytesIO(raw)), text, nums)
 
 
 @app.post("/api/upload")
-async def upload_data(
-    request: Request,
-    orders_file: UploadFile = File(...),
-    ads_file: UploadFile = File(None),
-):
-    ref = request.query_params.get("ref", "direct")
+def upload(orders_file: UploadFile = File(...), ads_file: UploadFile = File(None),
+           x_session_id: str = Header(...)):
+    sid = check_session(x_session_id)
     try:
-        orders_bytes = await orders_file.read()
-        uploaded_orders = pd.read_csv(io.BytesIO(orders_bytes))
+        orders = read_csv(orders_file, ORDER_TEXT, ORDER_NUMS)
+        ads = read_csv(ads_file, AD_TEXT, AD_NUMS) if ads_file else None
+    except Exception as error:
+        notify(f"UPLOAD_FAILED {str(error)[:200]}")
+        raise HTTPException(400, str(error))
+    sessions[sid] = (orders, ads)
+    sessions.move_to_end(sid)
+    while len(sessions) > MAX_SESSIONS:
+        sessions.popitem(last=False)
+    notify(f"CSV_UPLOADED rows={len(orders)}")
+    return {"rows": len(orders)}
 
-        required_cols = {"Date", "Product_Name", "Units", "Revenue", "COGS", "Discount"}
-        missing = required_cols - set(uploaded_orders.columns)
-        if missing:
-            log_event(
-                "UPLOAD_SCHEMA_MISMATCH",
-                ref=ref,
-                details=f"file={orders_file.filename}, missing={sorted(missing)}",
-            )
-            return JSONResponse(
-                status_code=400,
-                content={
-                    "status": "error",
-                    "message": f"Missing required columns: {', '.join(sorted(missing))}",
-                },
-            )
 
-        uploaded_ads = DEFAULT_ADS_DF.copy()
-        if ads_file:
-            ads_bytes = await ads_file.read()
-            uploaded_ads = pd.read_csv(io.BytesIO(ads_bytes))
-
-        sessions[ref] = {"orders": uploaded_orders, "ads": uploaded_ads}
-        log_event(
-            "CSV_UPLOADED",
-            ref=ref,
-            details=f"rows={len(uploaded_orders)}, file={orders_file.filename}",
-        )
-        return {"status": "ok", "rows_loaded": len(uploaded_orders)}
-
-    except Exception as e:
-        log_event("UPLOAD_ERROR", ref=ref, details=str(e))
-        return JSONResponse(
-            status_code=400,
-            content={"status": "error", "message": f"Could not parse CSV: {str(e)}"},
-        )
+@app.delete("/api/upload")
+def reset(x_session_id: str = Header(...)):
+    sessions.pop(check_session(x_session_id), None)
+    return {"status": "ok"}
