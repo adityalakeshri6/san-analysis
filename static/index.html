@@ -1,212 +1,200 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>San Analysis</title>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<style>
-:root{color-scheme:light;--bg:#f3f5fa;--card:#fff;--ink:#17203a;--mute:#616b85;--line:#dde2ee;--blue:#3454d1;--green:#0f8a6a;--red:#c2364f}
-[data-theme=dark]{color-scheme:dark;--bg:#111729;--card:#1a2238;--ink:#e9edf8;--mute:#9ca6c2;--line:#2c3653;--blue:#7f9bff;--green:#3fc79f;--red:#ff7d93}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif}
-main{max-width:1150px;margin:auto;padding:24px 16px}
-h1{margin:0;font-size:26px}h2{margin:0 0 12px;font-size:16px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
-.bar h1{margin-right:auto}
-button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
-button{cursor:pointer}.primary{background:var(--blue);border-color:var(--blue);color:var(--bg);font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;min-width:0}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:18px}
-.kpis span{color:var(--mute);font-size:13px}.kpis b{display:block;font-size:24px;font-weight:800}
-.charts{display:grid;grid-template-columns:2fr 1fr;gap:16px}
-.chart{position:relative;height:280px}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}
-th,td{padding:10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left}th{cursor:pointer;color:var(--mute);font-size:13px}
-.low{color:var(--red);font-weight:600}#status{color:var(--mute)}#status.error{color:var(--red)}
-@media(max-width:800px){.charts{grid-template-columns:1fr}}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>San Analysis | Sports Academy Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body>
-<main>
-  <div class="bar">
-    <h1>San Analysis</h1>
-    <button id="theme">Change theme</button>
-    <button id="export">Export products</button>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Top Header -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Academy Performance Intelligence</span>
+        <h1 class="text-2xl font-bold tracking-tight mt-0.5">San Analysis — Sports Report Cards</h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex bg-slate-900 border border-slate-800 rounded-lg p-1" id="sportTabs">
+          <button data-sport="cricket" onclick="setSport('cricket')" class="sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium bg-emerald-600 text-white">Cricket</button>
+          <button data-sport="football" onclick="setSport('football')" class="sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white">Football</button>
+          <button data-sport="badminton" onclick="setSport('badminton')" class="sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white">Badminton</button>
+        </div>
+
+        <select id="batchFilter" onchange="loadDashboard()" class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2">
+          <option value="All">All Batches</option>
+        </select>
+        <select id="playerFilter" onchange="loadDashboard()" class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2">
+          <option value="All">All Players</option>
+        </select>
+        <label class="cursor-pointer bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+          Upload CSV
+          <input type="file" id="csvInput" accept=".csv" class="hidden" onchange="uploadCSV()" />
+        </label>
+      </div>
+    </div>
+
+    <!-- KPI Grid -->
+    <div id="kpiGrid" class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-6"></div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+        <h2 id="primaryChartTitle" class="text-sm font-semibold text-slate-300 mb-3">Primary Trend</h2>
+        <canvas id="primaryChart" height="140"></canvas>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+        <h2 id="secondaryChartTitle" class="text-sm font-semibold text-slate-300 mb-3">Secondary Trend</h2>
+        <canvas id="secondaryChart" height="140"></canvas>
+      </div>
+    </div>
+
+    <!-- Leaderboard -->
+    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 mt-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-sm font-semibold text-slate-300">Player Leaderboard & Coaching Flags</h2>
+        <span id="alertRule" class="text-xs text-rose-400 bg-rose-950/60 border border-rose-800/60 px-2.5 py-1 rounded-full"></span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead id="tableHead" class="text-xs uppercase text-slate-400 border-b border-slate-800"></thead>
+          <tbody id="tableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
-  <form class="card bar" id="uploadForm">
-    <label>Orders CSV <input type="file" name="orders_file" accept=".csv" required></label>
-    <label>Ads CSV (optional) <input type="file" name="ads_file" accept=".csv"></label>
-    <button class="primary">Analyse files</button>
-    <button type="button" id="reset">Show demo data</button>
-    <span id="status" role="status"></span>
-  </form>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref") || "direct";
+    let currentSport = ["cricket", "football", "badminton"].includes(params.get("sport")) ? params.get("sport") : "cricket";
+    let primaryChart = null;
+    let secondaryChart = null;
 
-  <div class="bar">
-    <select id="category" aria-label="Category"></select>
-    <label>From <input type="date" id="start"></label>
-    <label>To <input type="date" id="end"></label>
-  </div>
+    const toneMap = {
+      emerald: "text-emerald-400",
+      amber: "text-amber-400",
+      sky: "text-sky-400",
+      default: "text-slate-100",
+    };
 
-  <section class="card kpis" id="kpis"></section>
-  <section class="card"><h2>What needs attention</h2><div id="insights"></div></section>
-  <div class="charts">
-    <section class="card"><h2>Daily revenue and gross profit</h2><div class="chart"><canvas id="trend"></canvas></div></section>
-    <section class="card"><h2>Ad spend by channel</h2><div class="chart"><canvas id="channels"></canvas></div></section>
-  </div>
-  <section class="card">
-    <div class="bar"><h2 style="margin:0 auto 0 0">Products</h2><input id="search" type="search" placeholder="Search products"></div>
-    <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
-  </section>
-</main>
+    function syncTabStyles() {
+      document.querySelectorAll(".sport-btn").forEach((btn) => {
+        const active = btn.dataset.sport === currentSport;
+        btn.className = `sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium ${
+          active ? "bg-emerald-600 text-white" : "text-slate-300 hover:text-white"
+        }`;
+      });
+    }
 
-<script>
-const $ = id => document.getElementById(id);
-const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const or = (v, format) => v === null ? "Not available" : format(v);
-const cols = [["Product_Name","Product"],["Category","Category"],["Units","Units"],["Revenue","Revenue"],["Profit","Gross profit"],["Margin","Margin %"]];
-let data, charts = [], sort = {key: "Profit", dir: -1};
+    function setSport(sport) {
+      currentSport = sport;
+      document.getElementById("batchFilter").innerHTML = '<option value="All">All Batches</option>';
+      document.getElementById("playerFilter").innerHTML = '<option value="All">All Players</option>';
+      syncTabStyles();
+      loadDashboard();
+    }
 
-let sid;
-try { sid = localStorage.getItem("sid"); } catch {}
-if (!sid) {
-  sid = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
-  try { localStorage.setItem("sid", sid); } catch {}
-}
+    async function loadDashboard() {
+      syncTabStyles();
+      const batchEl = document.getElementById("batchFilter");
+      const playerEl = document.getElementById("playerFilter");
+      const url = `/api/dashboard?ref=${encodeURIComponent(ref)}&sport=${encodeURIComponent(currentSport)}&batch=${encodeURIComponent(batchEl.value)}&player=${encodeURIComponent(playerEl.value)}`;
+      const res = await fetch(url);
+      const data = await res.json();
 
-async function api(url, options = {}) {
-  const res = await fetch(url, {...options, headers: {"X-Session-ID": sid}});
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.detail || "Server error. Try again.");
-  return body;
-}
+      if (batchEl.options.length === 1) {
+        data.batches.forEach((b) => { if (b !== "All") batchEl.add(new Option(b, b)); });
+      }
+      if (playerEl.options.length === 1) {
+        data.players.forEach((p) => { if (p !== "All") playerEl.add(new Option(p, p)); });
+      }
 
-function say(text, isError = false) {
-  $("status").textContent = text;
-  $("status").className = isError ? "error" : "";
-}
+      document.getElementById("kpiGrid").innerHTML = data.kpis.map((k, idx) => `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 ${idx === 4 ? "col-span-2 md:col-span-1" : ""}">
+          <p class="text-xs text-slate-400">${k.label}</p>
+          <p class="text-2xl font-bold mt-1 ${toneMap[k.tone] || toneMap.default}">${k.value}</p>
+        </div>
+      `).join("");
 
-async function load() {
-  try {
-    const query = new URLSearchParams({category: $("category").value || "All", start: $("start").value, end: $("end").value});
-    data = await api("/api/dashboard?" + query);
-    render();
-  } catch (e) { say(e.message, true); }
-}
+      document.getElementById("primaryChartTitle").textContent = `${data.trend_primary_label} by Date`;
+      document.getElementById("secondaryChartTitle").textContent = `${data.trend_secondary_label} by Date`;
+      document.getElementById("alertRule").textContent = data.alert_rule;
 
-function render() {
-  const k = data.kpis, selected = $("category").value || "All";
-  $("category").innerHTML = ["All", ...data.categories].map(c => `<option value="${esc(c)}">${c === "All" ? "All categories" : esc(c)}</option>`).join("");
-  $("category").value = selected;
-  if (data.demo) say("You are viewing demo data.");
+      if (primaryChart) primaryChart.destroy();
+      primaryChart = new Chart(document.getElementById("primaryChart"), {
+        type: "line",
+        data: {
+          labels: data.trend_labels,
+          datasets: [{
+            label: data.trend_primary_label,
+            data: data.trend_primary,
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16,185,129,0.15)",
+            tension: 0.3,
+            fill: true
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
 
-  $("kpis").innerHTML = [
-    ["Revenue", inr(k.revenue)], ["Gross profit", inr(k.profit)], ["Gross margin", k.margin + "%"],
-    ["Profit after ads", or(k.after_ads, inr)], ["Ad spend", or(k.spend, inr)],
-    ["Revenue per ad rupee", or(k.roas, v => v + "x")], ["Repeat orders", or(k.repeat, v => v + "%")]
-  ].map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join("");
+      if (secondaryChart) secondaryChart.destroy();
+      secondaryChart = new Chart(document.getElementById("secondaryChart"), {
+        type: "bar",
+        data: {
+          labels: data.trend_labels,
+          datasets: [{
+            label: data.trend_secondary_label,
+            data: data.trend_secondary,
+            backgroundColor: "#38bdf8",
+            borderRadius: 6
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
 
-  const sorted = [...data.products].sort((a, b) => b.Profit - a.Profit);
-  const low = sorted.filter(p => p.Margin < 15);
-  const notes = [];
-  if (sorted.length) notes.push(`Top earner: ${esc(sorted[0].Product_Name)} with ${inr(sorted[0].Profit)} gross profit.`);
-  else notes.push("No orders match these filters.");
-  if (low.length) notes.push(`<span class="low">Margin below 15%: ${low.map(p => esc(p.Product_Name)).join(", ")}. Check pricing and discounts.</span>`);
-  if (k.after_ads !== null && k.after_ads < 0) notes.push(`<span class="low">Ad spend is higher than gross profit.</span>`);
-  $("insights").innerHTML = notes.map(n => `<div>${n}</div>`).join("");
+      document.getElementById("tableHead").innerHTML = `<tr>${
+        data.columns.map((c, i) => `<th class="py-3 px-3 ${i >= 2 ? "text-right" : ""}">${c}</th>`).join("")
+      }</tr>`;
 
-  drawCharts();
-  drawTable();
-}
+      document.getElementById("tableBody").innerHTML = data.rows.map((r) => `
+        <tr class="${r.alert ? "bg-rose-950/35 text-rose-200" : "hover:bg-slate-800/40"}">
+          <td class="py-3 px-3 font-medium">${r.player} ${r.alert ? "⚠️" : ""}</td>
+          <td class="py-3 px-3 text-slate-400">${r.batch}</td>
+          <td class="py-3 px-3 text-right">${r.m1}</td>
+          <td class="py-3 px-3 text-right font-semibold">${r.m2}</td>
+          <td class="py-3 px-3 text-right">${r.m3}</td>
+          <td class="py-3 px-3 text-right font-bold">${r.m4}</td>
+          <td class="py-3 px-3 text-right">${r.m5}</td>
+        </tr>
+      `).join("");
+    }
 
-function drawCharts() {
-  if (!window.Chart) return;
-  charts.forEach(c => c.destroy());
-  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  Chart.defaults.color = css("--mute");
-  Chart.defaults.borderColor = css("--line");
-  const line = (label, key, color) => ({label, data: data.daily.map(d => d[key]), borderColor: color, backgroundColor: color, tension: .3});
-  charts = [
-    new Chart($("trend"), {type: "line", options: {maintainAspectRatio: false}, data: {
-      labels: data.daily.map(d => d.Date),
-      datasets: [line("Revenue", "Revenue", css("--blue")), line("Gross profit", "Profit", css("--green"))]}}),
-    new Chart($("channels"), {type: "bar", options: {maintainAspectRatio: false, plugins: {legend: {display: false}}}, data: {
-      labels: data.channels.map(c => c.Platform),
-      datasets: [{label: "Spend", data: data.channels.map(c => c.Spend), backgroundColor: css("--blue")}]}})
-  ];
-}
+    async function uploadCSV() {
+      const input = document.getElementById("csvInput");
+      if (!input.files.length) return;
+      const formData = new FormData();
+      formData.append("sport", currentSport);
+      formData.append("file", input.files[0]);
+      await fetch(`/api/upload?ref=${encodeURIComponent(ref)}`, { method: "POST", body: formData });
+      loadDashboard();
+    }
 
-function visible() {
-  const term = $("search").value.toLowerCase();
-  return data.products.filter(p => p.Product_Name.toLowerCase().includes(term))
-    .sort((a, b) => (a[sort.key] > b[sort.key] ? 1 : -1) * sort.dir);
-}
-
-function drawTable() {
-  $("head").innerHTML = cols.map(([key, label]) => `<th data-key="${key}">${label}${sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
-  $("rows").innerHTML = visible().map(p => `<tr><td>${esc(p.Product_Name)}</td><td>${esc(p.Category)}</td><td>${p.Units}</td><td>${inr(p.Revenue)}</td><td>${inr(p.Profit)}</td><td class="${p.Margin < 15 ? "low" : ""}">${p.Margin}%</td></tr>`).join("");
-}
-
-$("head").onclick = e => {
-  const key = e.target.dataset.key;
-  if (!key) return;
-  sort = {key, dir: sort.key === key ? -sort.dir : -1};
-  drawTable();
-};
-$("search").oninput = drawTable;
-["category","start","end"].forEach(id => $(id).onchange = load);
-
-const clearFilters = () => { $("category").value = "All"; $("start").value = $("end").value = ""; };
-
-$("uploadForm").onsubmit = async e => {
-  e.preventDefault();
-  const form = new FormData(e.target);
-  if (!form.get("ads_file").name) form.delete("ads_file");
-  say("Analysing…");
-  try {
-    const result = await api("/api/upload", {method: "POST", body: form});
-    clearFilters();
-    await load();
-    say(`Loaded ${result.rows} orders.`);
-  } catch (err) { say(err.message, true); }
-};
-
-$("reset").onclick = async () => {
-  try {
-    await api("/api/upload", {method: "DELETE"});
-    $("uploadForm").reset();
-    clearFilters();
-    load();
-  } catch (e) { say(e.message, true); }
-};
-
-$("export").onclick = () => {
-  if (!data) return;
-  const cell = v => {
-    let s = String(v);
-    if (typeof v === "string" && /^[=+\-@]/.test(s)) s = "'" + s;
-    return `"${s.replace(/"/g, '""')}"`;
-  };
-  const csv = [cols.map(c => c[1]), ...visible().map(p => cols.map(c => p[c[0]]))].map(r => r.map(cell).join(",")).join("\n");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
-  link.download = "products.csv";
-  link.click();
-  URL.revokeObjectURL(link.href);
-};
-
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  if (data) drawCharts();
-}
-setTheme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-$("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-
-load();
-</script>
+    loadDashboard();
+  </script>
 </body>
 </html>
