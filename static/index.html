@@ -3,134 +3,135 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>San Analysis | Sports Academy Analytics</title>
+  <title>San Analysis | Cricket Academy Analytics</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
   <div class="max-w-7xl mx-auto px-4 py-6">
-    <!-- Top Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800 pb-5">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-5">
       <div>
-        <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Academy Performance Intelligence</span>
-        <h1 class="text-2xl font-bold tracking-tight mt-0.5">San Analysis — Sports Report Cards</h1>
+        <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Cricket Academy Intelligence</span>
+        <h1 class="text-2xl font-bold tracking-tight mt-0.5">San Analysis — Player Report Cards</h1>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="inline-flex bg-slate-900 border border-slate-800 rounded-lg p-1" id="sportTabs">
-          <button data-sport="cricket" onclick="setSport('cricket')" class="sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium bg-emerald-600 text-white">Cricket</button>
-          <button data-sport="football" onclick="setSport('football')" class="sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white">Football</button>
-          <button data-sport="badminton" onclick="setSport('badminton')" class="sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white">Badminton</button>
-        </div>
-
-        <select id="batchFilter" onchange="loadDashboard()" class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2">
+      <div class="flex flex-wrap items-center gap-3">
+        <select id="batchFilter" onchange="loadDashboard()"
+          class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500">
           <option value="All">All Batches</option>
         </select>
-        <select id="playerFilter" onchange="loadDashboard()" class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2">
+        <select id="playerFilter" onchange="loadDashboard()"
+          class="bg-slate-900 border border-slate-700 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500">
           <option value="All">All Players</option>
         </select>
-        <label class="cursor-pointer bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-          Upload CSV
+        <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+          Upload Match CSV
           <input type="file" id="csvInput" accept=".csv" class="hidden" onchange="uploadCSV()" />
         </label>
       </div>
     </div>
 
-    <!-- KPI Grid -->
-    <div id="kpiGrid" class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-6"></div>
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-6">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Total Runs</p>
+        <p id="kpiRuns" class="text-2xl font-bold mt-1">0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Strike Rate</p>
+        <p id="kpiSR" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Wickets</p>
+        <p id="kpiWickets" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400">Economy Rate</p>
+        <p id="kpiEcon" class="text-2xl font-bold text-sky-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 col-span-2 md:col-span-1">
+        <p class="text-xs text-slate-400">Attendance</p>
+        <p id="kpiAttend" class="text-2xl font-bold mt-1">0%</p>
+      </div>
+    </div>
 
     <!-- Charts -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
-        <h2 id="primaryChartTitle" class="text-sm font-semibold text-slate-300 mb-3">Primary Trend</h2>
-        <canvas id="primaryChart" height="140"></canvas>
+        <h2 class="text-sm font-semibold text-slate-300 mb-3">Runs Progression by Date</h2>
+        <canvas id="runsChart" height="140"></canvas>
       </div>
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
-        <h2 id="secondaryChartTitle" class="text-sm font-semibold text-slate-300 mb-3">Secondary Trend</h2>
-        <canvas id="secondaryChart" height="140"></canvas>
+        <h2 class="text-sm font-semibold text-slate-300 mb-3">Bowling Economy Trend (Lower is Better)</h2>
+        <canvas id="econChart" height="140"></canvas>
       </div>
     </div>
 
-    <!-- Leaderboard -->
+    <!-- Player Leaderboard & Coaching Alerts -->
     <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 mt-6">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 class="text-sm font-semibold text-slate-300">Player Leaderboard & Coaching Flags</h2>
-        <span id="alertRule" class="text-xs text-rose-400 bg-rose-950/60 border border-rose-800/60 px-2.5 py-1 rounded-full"></span>
+        <h2 class="text-sm font-semibold text-slate-300">Player Performance & Coaching Alerts</h2>
+        <span class="text-xs text-rose-400 bg-rose-950/60 border border-rose-800/60 px-2.5 py-1 rounded-full">
+          Red = Economy &gt; 8.0 or SR &lt; 90
+        </span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
-          <thead id="tableHead" class="text-xs uppercase text-slate-400 border-b border-slate-800"></thead>
-          <tbody id="tableBody" class="divide-y divide-slate-800/70"></tbody>
+          <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-3">Player</th>
+              <th class="py-3 px-3">Batch</th>
+              <th class="py-3 px-3 text-right">Runs</th>
+              <th class="py-3 px-3 text-right">SR</th>
+              <th class="py-3 px-3 text-right">Wickets</th>
+              <th class="py-3 px-3 text-right">Economy</th>
+              <th class="py-3 px-3 text-right">Dot Balls</th>
+            </tr>
+          </thead>
+          <tbody id="playerTable" class="divide-y divide-slate-800/70"></tbody>
         </table>
       </div>
     </div>
   </div>
 
   <script>
-    const params = new URLSearchParams(window.location.search);
-    const ref = params.get("ref") || "direct";
-    let currentSport = ["cricket", "football", "badminton"].includes(params.get("sport")) ? params.get("sport") : "cricket";
-    let primaryChart = null;
-    let secondaryChart = null;
-
-    const toneMap = {
-      emerald: "text-emerald-400",
-      amber: "text-amber-400",
-      sky: "text-sky-400",
-      default: "text-slate-100",
-    };
-
-    function syncTabStyles() {
-      document.querySelectorAll(".sport-btn").forEach((btn) => {
-        const active = btn.dataset.sport === currentSport;
-        btn.className = `sport-btn px-3.5 py-1.5 rounded-md text-sm font-medium ${
-          active ? "bg-emerald-600 text-white" : "text-slate-300 hover:text-white"
-        }`;
-      });
-    }
-
-    function setSport(sport) {
-      currentSport = sport;
-      document.getElementById("batchFilter").innerHTML = '<option value="All">All Batches</option>';
-      document.getElementById("playerFilter").innerHTML = '<option value="All">All Players</option>';
-      syncTabStyles();
-      loadDashboard();
-    }
+    const ref = new URLSearchParams(window.location.search).get("ref") || "direct";
+    let runsChartInst = null;
+    let econChartInst = null;
 
     async function loadDashboard() {
-      syncTabStyles();
       const batchEl = document.getElementById("batchFilter");
       const playerEl = document.getElementById("playerFilter");
-      const url = `/api/dashboard?ref=${encodeURIComponent(ref)}&sport=${encodeURIComponent(currentSport)}&batch=${encodeURIComponent(batchEl.value)}&player=${encodeURIComponent(playerEl.value)}`;
+      const url = `/api/dashboard?ref=${encodeURIComponent(ref)}&batch=${encodeURIComponent(batchEl.value)}&player=${encodeURIComponent(playerEl.value)}`;
       const res = await fetch(url);
       const data = await res.json();
 
       if (batchEl.options.length === 1) {
-        data.batches.forEach((b) => { if (b !== "All") batchEl.add(new Option(b, b)); });
+        data.batches.forEach((b) => {
+          if (b !== "All") batchEl.add(new Option(b, b));
+        });
       }
       if (playerEl.options.length === 1) {
-        data.players.forEach((p) => { if (p !== "All") playerEl.add(new Option(p, p)); });
+        data.players.forEach((p) => {
+          if (p !== "All") playerEl.add(new Option(p, p));
+        });
       }
 
-      document.getElementById("kpiGrid").innerHTML = data.kpis.map((k, idx) => `
-        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 ${idx === 4 ? "col-span-2 md:col-span-1" : ""}">
-          <p class="text-xs text-slate-400">${k.label}</p>
-          <p class="text-2xl font-bold mt-1 ${toneMap[k.tone] || toneMap.default}">${k.value}</p>
-        </div>
-      `).join("");
+      document.getElementById("kpiRuns").textContent = data.kpis.runs;
+      document.getElementById("kpiSR").textContent = data.kpis.strike_rate;
+      document.getElementById("kpiWickets").textContent = data.kpis.wickets;
+      document.getElementById("kpiEcon").textContent = data.kpis.economy;
+      document.getElementById("kpiAttend").textContent = data.kpis.attendance_pct + "%";
 
-      document.getElementById("primaryChartTitle").textContent = `${data.trend_primary_label} by Date`;
-      document.getElementById("secondaryChartTitle").textContent = `${data.trend_secondary_label} by Date`;
-      document.getElementById("alertRule").textContent = data.alert_rule;
-
-      if (primaryChart) primaryChart.destroy();
-      primaryChart = new Chart(document.getElementById("primaryChart"), {
+      if (runsChartInst) runsChartInst.destroy();
+      runsChartInst = new Chart(document.getElementById("runsChart"), {
         type: "line",
         data: {
-          labels: data.trend_labels,
+          labels: data.trend.map((d) => d.Date),
           datasets: [{
-            label: data.trend_primary_label,
-            data: data.trend_primary,
+            label: "Runs",
+            data: data.trend.map((d) => d.Runs),
             borderColor: "#10b981",
             backgroundColor: "rgba(16,185,129,0.15)",
             tension: 0.3,
@@ -146,14 +147,14 @@
         }
       });
 
-      if (secondaryChart) secondaryChart.destroy();
-      secondaryChart = new Chart(document.getElementById("secondaryChart"), {
+      if (econChartInst) econChartInst.destroy();
+      econChartInst = new Chart(document.getElementById("econChart"), {
         type: "bar",
         data: {
-          labels: data.trend_labels,
+          labels: data.trend.map((d) => d.Date),
           datasets: [{
-            label: data.trend_secondary_label,
-            data: data.trend_secondary,
+            label: "Economy",
+            data: data.trend.map((d) => d.Economy),
             backgroundColor: "#38bdf8",
             borderRadius: 6
           }]
@@ -167,30 +168,36 @@
         }
       });
 
-      document.getElementById("tableHead").innerHTML = `<tr>${
-        data.columns.map((c, i) => `<th class="py-3 px-3 ${i >= 2 ? "text-right" : ""}">${c}</th>`).join("")
-      }</tr>`;
-
-      document.getElementById("tableBody").innerHTML = data.rows.map((r) => `
-        <tr class="${r.alert ? "bg-rose-950/35 text-rose-200" : "hover:bg-slate-800/40"}">
-          <td class="py-3 px-3 font-medium">${r.player} ${r.alert ? "⚠️" : ""}</td>
-          <td class="py-3 px-3 text-slate-400">${r.batch}</td>
-          <td class="py-3 px-3 text-right">${r.m1}</td>
-          <td class="py-3 px-3 text-right font-semibold">${r.m2}</td>
-          <td class="py-3 px-3 text-right">${r.m3}</td>
-          <td class="py-3 px-3 text-right font-bold">${r.m4}</td>
-          <td class="py-3 px-3 text-right">${r.m5}</td>
-        </tr>
-      `).join("");
+      const tbody = document.getElementById("playerTable");
+      tbody.innerHTML = data.rows.map((p) => {
+        const rowClass = p.alert ? "bg-rose-950/35 text-rose-200" : "hover:bg-slate-800/40";
+        return `
+          <tr class="${rowClass}">
+            <td class="py-3 px-3 font-medium">${p.player} ${p.alert ? "⚠️" : ""}</td>
+            <td class="py-3 px-3 text-slate-400">${p.batch}</td>
+            <td class="py-3 px-3 text-right">${p.runs}</td>
+            <td class="py-3 px-3 text-right font-semibold">${p.sr}</td>
+            <td class="py-3 px-3 text-right">${p.wickets}</td>
+            <td class="py-3 px-3 text-right font-bold">${p.economy}</td>
+            <td class="py-3 px-3 text-right">${p.dots}</td>
+          </tr>`;
+      }).join("");
     }
 
     async function uploadCSV() {
-      const input = document.getElementById("csvInput");
-      if (!input.files.length) return;
+      const fileInput = document.getElementById("csvInput");
+      if (!fileInput.files.length) return;
       const formData = new FormData();
-      formData.append("sport", currentSport);
-      formData.append("file", input.files[0]);
-      await fetch(`/api/upload?ref=${encodeURIComponent(ref)}`, { method: "POST", body: formData });
+      formData.append("file", fileInput.files[0]);
+      const res = await fetch(`/api/upload?ref=${encodeURIComponent(ref)}`, {
+        method: "POST",
+        body: formData
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.message || "Could not upload CSV.");
+        return;
+      }
       loadDashboard();
     }
 
